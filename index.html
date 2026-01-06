@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IVC Wall Invasion Risk Calculator | Preoperative MRI Model for Predicting Inferior Vena Cava Wall Invasion in Renal Cell Carcinoma with Tumor Thrombus</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            padding-top: 20px;
+        }
+        .calculator-container {
+            max-width: 850px;
+            background-color: #fff;
+            border-radius: 15px;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            margin: 20px auto;
+        }
+        .header-section {
+            border-bottom: 2px solid #0d6efd;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .result-panel {
+            background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+            border-left: 5px solid #0d6efd;
+            padding: 25px;
+            border-radius: 10px;
+            margin-top: 30px;
+            text-align: center;
+        }
+        .probability-display {
+            font-size: 3.5rem;
+            font-weight: 800;
+            color: #0d6efd;
+        }
+        .risk-text {
+            font-size: 1.4rem;
+            margin-top: 10px;
+            color: #495057;
+        }
+        .instruction-box {
+            background-color: #f1f8ff;
+            border-left: 4px solid #28a745;
+            padding: 15px;
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+        }
+        .form-check-input:checked {
+            background-color: #0d6efd;
+            border-color: #0d6efd;
+        }
+        h2, h4 {
+            color: #2c3e50;
+        }
+        .highlight {
+            background-color: #fffacd;
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .cutoff-value {
+            font-weight: bold;
+            color: #0d6efd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container calculator-container">
+        <!-- Header: Tool Introduction -->
+        <div class="header-section">
+            <h2 class="mb-3"><i class="bi bi-calculator"></i> Inferior Vena Cava (IVC) Wall Invasion Risk Calculator</h2>
+            <p class="lead">This tool calculates the predicted probability of IVC wall invasion in patients with renal cell carcinoma and IVC tumor thrombus, based on a multiparametric MRI prediction model. Model derived from: <em>"Preoperative MRI Model for Predicting Inferior Vena Cava Wall Invasion in Renal Cell Carcinoma with Tumor Thrombus"</em>.</p>
+            <div class="instruction-box">
+                <strong>Instructions:</strong> Based on preoperative MRI findings, select or enter the status of the four predictors below. The predicted probability will be calculated and displayed in real-time.
+            </div>
+        </div>
+
+        <!-- Form: Input for Four Predictors -->
+        <div class="row">
+            <div class="col-md-6">
+                <!-- Predictor 1: Associated bland thrombus -->
+                <div class="mb-4">
+                    <h5>1. Associated Bland Thrombus</h5>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="blandThrombus" id="blandYes" value="1" onclick="calculateProbability()">
+                        <label class="form-check-label" for="blandYes">
+                            Present (non-enhancing intraluminal filling defect contiguous with tumor thrombus)
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="blandThrombus" id="blandNo" value="0" checked onclick="calculateProbability()">
+                        <label class="form-check-label" for="blandNo">
+                            Absent
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Predictor 2: Lumbar vein diameter -->
+                <div class="mb-4">
+                    <h5>2. Lumbar Vein Diameter</h5>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="lumbarVein" id="lumbarDilated" value="1" onclick="toggleLumbarInput(true); calculateProbability()">
+                        <label class="form-check-label" for="lumbarDilated">
+                            Dilated (><span class="cutoff-value">5.25 mm</span>)
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="lumbarVein" id="lumbarNotDilated" value="0" checked onclick="toggleLumbarInput(false); calculateProbability()">
+                        <label class="form-check-label" for="lumbarNotDilated">
+                            Not dilated (≤<span class="cutoff-value">5.25 mm</span>)
+                        </label>
+                    </div>
+                    <div class="mt-2" id="lumbarInputContainer" style="display:none;">
+                        <label for="lumbarValue" class="form-label">If "Dilated", enter measured value (mm):</label>
+                        <input type="number" step="0.01" class="form-control" id="lumbarValue" placeholder="e.g., 6.5" oninput="validateAndSetLumbarValue()">
+                        <small class="text-muted">Cutoff: <span class="cutoff-value">5.25 mm</span>. Input is for reference only and does not affect binary classification.</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <!-- Predictor 3: Ipsilateral renal vein ostium diameter -->
+                <div class="mb-4">
+                    <h5>3. Ipsilateral Renal Vein Ostium Diameter</h5>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="renalVeinOstium" id="renalDilated" value="1" onclick="toggleRenalInput(true); calculateProbability()">
+                        <label class="form-check-label" for="renalDilated">
+                            Dilated (><span class="cutoff-value">19.20 mm</span>)
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="renalVeinOstium" id="renalNotDilated" value="0" checked onclick="toggleRenalInput(false); calculateProbability()">
+                        <label class="form-check-label" for="renalNotDilated">
+                            Not dilated (≤<span class="cutoff-value">19.20 mm</span>)
+                        </label>
+                    </div>
+                    <div class="mt-2" id="renalInputContainer" style="display:none;">
+                        <label for="renalValue" class="form-label">If "Dilated", enter measured value (mm):</label>
+                        <input type="number" step="0.01" class="form-control" id="renalValue" placeholder="e.g., 22.0" oninput="validateAndSetRenalValue()">
+                        <small class="text-muted">Cutoff: <span class="cutoff-value">19.20 mm</span>. Input is for reference only and does not affect binary classification.</small>
+                    </div>
+                </div>
+
+                <!-- Predictor 4: Thrombus craniocaudal length -->
+                <div class="mb-4">
+                    <h5>4. Thrombus Craniocaudal Length</h5>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="thrombusLength" id="thrombusLong" value="1" onclick="toggleThrombusInput(true); calculateProbability()">
+                        <label class="form-check-label" for="thrombusLong">
+                            Long (><span class="cutoff-value">46.95 mm</span>)
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="thrombusLength" id="thrombusShort" value="0" checked onclick="toggleThrombusInput(false); calculateProbability()">
+                        <label class="form-check-label" for="thrombusShort">
+                            Short (≤<span class="cutoff-value">46.95 mm</span>)
+                        </label>
+                    </div>
+                    <div class="mt-2" id="thrombusInputContainer" style="display:none;">
+                        <label for="thrombusValue" class="form-label">If "Long", enter measured value (mm):</label>
+                        <input type="number" step="0.01" class="form-control" id="thrombusValue" placeholder="e.g., 68.0" oninput="validateAndSetThrombusValue()">
+                        <small class="text-muted">Cutoff: <span class="cutoff-value">46.95 mm</span>. Input is for reference only and does not affect binary classification.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- Results Display Area -->
+        <div class="result-panel">
+            <h4 class="mb-4"><i class="bi bi-graph-up"></i> Prediction Result</h4>
+            <div class="probability-display" id="probabilityResult">--.--%</div>
+            <div class="risk-text" id="riskInterpretation">Please complete all selections above to calculate prediction probability.</div>
+            <p class="mt-3 text-muted" id="modelInfo">Model formula: logit(P) = -1.988 + 1.201×X₁ + 0.972×X₂ + 1.291×X₃ + 1.123×X₄</p>
+        </div>
+
+        <!-- Footer: Information and Acknowledgements -->
+        <div class="mt-4 pt-3 border-top">
+            <div class="row">
+                <div class="col-md-8">
+                    <h6>About This Model</h6>
+                    <p class="small">This calculator is based on a logistic regression model with variables coded as: present/above cutoff = 1, otherwise = 0. Predicted probability P = e<sup>logit(P)</sup> / (1 + e<sup>logit(P)</sup>). This tool is intended to assist in preoperative planning and does not replace comprehensive clinical judgment.</p>
+                    <p class="small"><strong>When citing this tool, please also cite the associated research publication.</strong></p>
+                </div>
+                <div class="col-md-4 text-md-end">
+                    <h6>Research & Development</h6>
+                    <p class="small">[Dr. xxx/Affiliation: xxx]</p>
+                    <p class="small">Version 1.0 | Last Updated: January,2026</p>
+                    <button class="btn btn-outline-secondary btn-sm mt-2" onclick="resetCalculator()"><i class="bi bi-arrow-clockwise"></i> Reset Calculator</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 1. Define the core model coefficients (from your Table 4)
+        const INTERCEPT = -1.988;
+        const COEFF_BLAND = 1.201;    // X1: Associated bland thrombus
+        const COEFF_LUMBAR = 0.972;   // X2: Lumbar vein dilation
+        const COEFF_RENAL = 1.291;    // X3: Renal vein ostium dilation
+        const COEFF_THROMBUS = 1.123; // X4: Thrombus length
+
+        // Cutoff values
+        const CUTOFF_LUMBAR = 5.25;
+        const CUTOFF_RENAL = 19.20;
+        const CUTOFF_THROMBUS = 46.95;
+
+        // 2. Helper function: Get binary variable value (0 or 1)
+        function getBinaryValue(radioName) {
+            const selected = document.querySelector(`input[name="${radioName}"]:checked`);
+            return selected ? parseInt(selected.value) : 0;
+        }
+
+        // 3. Toggle functions to show/hide measurement input fields
+        function toggleLumbarInput(show) {
+            document.getElementById('lumbarInputContainer').style.display = show ? 'block' : 'none';
+        }
+        function toggleRenalInput(show) {
+            document.getElementById('renalInputContainer').style.display = show ? 'block' : 'none';
+        }
+        function toggleThrombusInput(show) {
+            document.getElementById('thrombusInputContainer').style.display = show ? 'block' : 'none';
+        }
+        
+        // (Optional) Validate input values and automatically select corresponding option
+        function validateAndSetLumbarValue() {
+            const input = parseFloat(document.getElementById('lumbarValue').value);
+            if (!isNaN(input) && input > CUTOFF_LUMBAR) {
+                document.getElementById('lumbarDilated').checked = true;
+                calculateProbability();
+            }
+        }
+        function validateAndSetRenalValue() {
+            const input = parseFloat(document.getElementById('renalValue').value);
+            if (!isNaN(input) && input > CUTOFF_RENAL) {
+                document.getElementById('renalDilated').checked = true;
+                calculateProbability();
+            }
+        }
+        function validateAndSetThrombusValue() {
+            const input = parseFloat(document.getElementById('thrombusValue').value);
+            if (!isNaN(input) && input > CUTOFF_THROMBUS) {
+                document.getElementById('thrombusLong').checked = true;
+                calculateProbability();
+            }
+        }
+
+        // 4. Core calculation function
+        function calculateProbability() {
+            // Get binary values for all four predictors
+            const X1 = getBinaryValue('blandThrombus');
+            const X2 = getBinaryValue('lumbarVein');
+            const X3 = getBinaryValue('renalVeinOstium');
+            const X4 = getBinaryValue('thrombusLength');
+
+            // Calculate logit value
+            const logitP = INTERCEPT +
+                         (COEFF_BLAND * X1) +
+                         (COEFF_LUMBAR * X2) +
+                         (COEFF_RENAL * X3) +
+                         (COEFF_THROMBUS * X4);
+
+            // Calculate final probability P
+            const probability = Math.exp(logitP) / (1 + Math.exp(logitP));
+
+            // 5. Display results on the page
+            const resultElement = document.getElementById('probabilityResult');
+            const interpretationElement = document.getElementById('riskInterpretation');
+
+            if (!isNaN(probability)) {
+                const percent = (probability * 100).toFixed(1);
+                resultElement.textContent = `${percent}%`;
+
+                // Provide simple risk stratification based on probability (thresholds can be adjusted based on clinical significance)
+                let interpretation = '';
+                let color = '#0d6efd'; // Default blue
+                if (probability < 0.3) {
+                    interpretation = 'Predicted as low risk. Still requires comprehensive clinical assessment.';
+                    color = '#28a745'; // Green
+                } else if (probability >= 0.3 && probability < 0.7) {
+                    interpretation = 'Predicted as intermediate risk. Consider venous wall resection in preoperative planning.';
+                    color = '#ffc107'; // Yellow/amber
+                } else {
+                    interpretation = 'Predicted as high risk. Strongly suggests preparation for venous wall resection or reconstruction.';
+                    color = '#dc3545'; // Red
+                }
+                interpretationElement.textContent = interpretation;
+                resultElement.style.color = color;
+            } else {
+                resultElement.textContent = '--.--%';
+                interpretationElement.textContent = 'Please complete all selections above to calculate prediction probability.';
+                resultElement.style.color = '#0d6efd';
+            }
+        }
+
+        // 6. Reset calculator function
+        function resetCalculator() {
+            // Reset all radio buttons to "No" (value = 0)
+            document.getElementById('blandNo').checked = true;
+            document.getElementById('lumbarNotDilated').checked = true;
+            document.getElementById('renalNotDilated').checked = true;
+            document.getElementById('thrombusShort').checked = true;
+
+            // Hide all measurement input fields and clear their content
+            toggleLumbarInput(false); document.getElementById('lumbarValue').value = '';
+            toggleRenalInput(false); document.getElementById('renalValue').value = '';
+            toggleThrombusInput(false); document.getElementById('thrombusValue').value = '';
+
+            // Reset results display
+            document.getElementById('probabilityResult').textContent = '--.--%';
+            document.getElementById('probabilityResult').style.color = '#0d6efd';
+            document.getElementById('riskInterpretation').textContent = 'Please complete all selections above to calculate prediction probability.';
+        }
+
+        // Initialize calculation on page load
+        window.onload = function() {
+            calculateProbability();
+        };
+    </script>
+</body>
+</html>
